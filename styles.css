@@ -1,0 +1,716 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f6f5f2;
+  --card: #ffffff;
+  --text: #1b1b1f;
+  --muted: #74747c;
+  --faint: #a3a3aa;
+  --line: #eeedea;
+  --track: #efeeeb;
+  --input: #f6f5f2;
+  --input-focus: #ffffff;
+  --accent: #3b6cf0;
+  --green: #2e9e6a;
+  --amber: #e2a11f;
+  --red: #d8473b;
+  --shadow: 0 1px 2px rgba(20, 20, 30, 0.04), 0 4px 16px rgba(20, 20, 30, 0.04);
+  --radius: 16px;
+  --header: 48px;
+  --controls: 140px; /* room for Windows min/max/close */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111113;
+    --card: #1b1b1e;
+    --text: #f2f2f3;
+    --muted: #9b9ba4;
+    --faint: #6c6c74;
+    --line: #29292d;
+    --track: #2b2b30;
+    --input: #242428;
+    --input-focus: #2a2a2f;
+    --accent: #6d93ff;
+    --green: #47b883;
+    --amber: #eab042;
+    --red: #ef6a5e;
+    --shadow: none;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: none;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+/* ---- title bar ---------------------------------------------------------- */
+
+.titlebar {
+  height: var(--header);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 var(--controls) 0 20px;
+  -webkit-app-region: drag;
+}
+
+.app-name {
+  font-family: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  -webkit-app-region: no-drag;
+}
+
+.tab {
+  border: 0;
+  background: transparent;
+  padding: 5px 10px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--text);
+  background: var(--track);
+}
+
+.tab.active {
+  color: var(--text);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  font-weight: 600;
+}
+
+/* ---- layout ------------------------------------------------------------- */
+
+.view {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 20px 32px;
+  user-select: text;
+}
+
+.view::-webkit-scrollbar {
+  width: 10px;
+}
+.view::-webkit-scrollbar-thumb {
+  background: var(--track);
+  border-radius: 10px;
+  border: 3px solid var(--bg);
+}
+
+/* ---- summary ------------------------------------------------------------ */
+
+.summary {
+  padding: 8px 4px 28px;
+}
+
+.paycheck-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 26px;
+}
+
+.label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.left-label {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+
+.left-amount {
+  font-family: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', sans-serif;
+  font-size: 44px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.left-amount.negative {
+  color: var(--red);
+}
+
+.sub {
+  color: var(--muted);
+  font-size: 12.5px;
+  margin-top: 6px;
+}
+
+/* ---- money inputs ------------------------------------------------------- */
+
+.money {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.money::before {
+  content: '$';
+  position: absolute;
+  left: 10px;
+  color: var(--faint);
+  pointer-events: none;
+}
+
+.money input[type='text'] {
+  padding-left: 22px;
+}
+
+input[type='text'] {
+  border: 1px solid transparent;
+  background: var(--input);
+  border-radius: 8px;
+  padding: 6px 10px;
+  outline: none;
+  min-width: 0;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+input[type='text']:focus {
+  border-color: var(--accent);
+  background: var(--input-focus);
+}
+
+input[type='text']::placeholder {
+  color: var(--faint);
+}
+
+input.invalid {
+  border-color: var(--red) !important;
+}
+
+.paycheck-input {
+  width: 130px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- section heading ---------------------------------------------------- */
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 10px;
+}
+
+.section-title {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.link-btn {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.link-btn:hover {
+  background: var(--track);
+}
+
+/* ---- card / categories -------------------------------------------------- */
+
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.cat {
+  padding: 18px 18px 16px;
+}
+
+.cat + .cat {
+  border-top: 1px solid var(--line);
+}
+
+.cat-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.cat-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--green);
+  vertical-align: 1px;
+}
+
+.cat-status {
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.cat-status.over {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.bar {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--track);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.fill {
+  height: 100%;
+  width: 0;
+  border-radius: 4px;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+
+.fill.amber {
+  background: var(--amber);
+}
+.fill.red {
+  background: var(--red);
+}
+.fill.green {
+  background: var(--green);
+}
+
+.add-row {
+  display: flex;
+  gap: 6px;
+}
+
+.add-row .money {
+  flex: 0 0 96px;
+}
+
+.add-row .money input {
+  width: 100%;
+}
+
+.add-row .note {
+  flex: 1;
+}
+
+.btn {
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 14px;
+  background: var(--text);
+  color: var(--card);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  opacity: 0.85;
+}
+
+.btn.ghost {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  font-weight: 500;
+}
+
+.btn.ghost:hover {
+  color: var(--text);
+  opacity: 1;
+}
+
+.toggle {
+  margin-top: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  padding: 2px 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.toggle:hover {
+  color: var(--text);
+}
+
+.chev {
+  display: inline-block;
+  transition: transform 0.15s;
+  font-size: 10px;
+}
+
+.toggle.open .chev {
+  transform: rotate(90deg);
+}
+
+.entries {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 13px;
+}
+
+.entry + .entry {
+  border-top: 1px solid var(--line);
+}
+
+.entry-date {
+  color: var(--faint);
+  font-size: 12px;
+  width: 44px;
+  flex: none;
+}
+
+.entry-note {
+  flex: 1;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry-amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.icon-btn {
+  border: 0;
+  background: transparent;
+  color: var(--faint);
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  flex: none;
+}
+
+.icon-btn:hover {
+  color: var(--red);
+  background: var(--track);
+}
+
+.empty {
+  padding: 28px 18px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* ---- edit mode ---------------------------------------------------------- */
+
+.edit-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.edit-row .name-input {
+  flex: 1;
+}
+
+.edit-row .money {
+  flex: 0 0 104px;
+}
+
+.edit-row .money input {
+  width: 100%;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.check input {
+  accent-color: var(--green);
+  margin: 0;
+}
+
+.edit-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--faint);
+}
+
+.add-cat {
+  background: transparent;
+}
+
+.add-cat .section-title {
+  display: block;
+  margin-bottom: 8px;
+}
+
+/* ---- footer ------------------------------------------------------------- */
+
+.footer {
+  display: flex;
+  justify-content: center;
+  padding-top: 24px;
+}
+
+/* ---- history ------------------------------------------------------------ */
+
+.hist {
+  padding: 16px 18px;
+}
+
+.hist + .hist {
+  border-top: 1px solid var(--line);
+}
+
+.hist-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.hist-range {
+  font-weight: 600;
+}
+
+.hist-pay {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hist-stats {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 6px;
+}
+
+.stat-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stat-value {
+  font-weight: 600;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-value.negative {
+  color: var(--red);
+}
+
+.stat-value.saved {
+  color: var(--green);
+}
+
+.hist-note {
+  font-size: 12.5px;
+}
+
+.hist-note.ok {
+  color: var(--green);
+}
+
+.hist-note.over {
+  color: var(--red);
+}
+
+/* ---- toast -------------------------------------------------------------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translate(-50%, 20px);
+  background: var(--text);
+  color: var(--card);
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (max-width: 440px) {
+  .titlebar {
+    gap: 10px;
+    padding-left: 14px;
+  }
+  .view {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+/* ---- iPhone overrides ---------------------------------------------------- */
+
+body {
+  font-family: -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+.app-name,
+.left-amount {
+  font-family: -apple-system, 'SF Pro Display', system-ui, sans-serif;
+}
+
+.titlebar {
+  -webkit-app-region: none;
+  height: auto;
+  min-height: var(--header);
+  padding: env(safe-area-inset-top) calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));
+  justify-content: space-between;
+}
+
+.app-name {
+  font-size: 15px;
+}
+
+.tab {
+  padding: 7px 12px;
+  font-size: 14px;
+}
+
+.view {
+  padding: 8px calc(16px + env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom))
+    calc(16px + env(safe-area-inset-left));
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+/* 16px stops iOS from zooming in when a field is tapped. */
+input[type='text'] {
+  font-size: 16px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.btn {
+  padding: 8px 16px;
+  font-size: 15px;
+}
+
+.icon-btn {
+  width: 32px;
+  height: 32px;
+}
+
+.toggle {
+  padding: 6px 0;
+}
+
+.link-btn {
+  font-size: 14px;
+  padding: 6px 8px;
+}
+
+.cat {
+  padding: 16px 14px 14px;
+}
+
+.add-row .money {
+  flex: 0 0 92px;
+}
+
+.edit-row .name-input {
+  flex: 1 1 0;
+  width: 0;
+}
+
+.edit-row .money {
+  flex: 0 0 84px;
+}
+
+.edit-row .btn {
+  padding: 8px 12px;
+}
+
+.edit-row .check {
+  gap: 4px;
+  font-size: 12px;
+}
+
+.toast {
+  bottom: calc(20px + env(safe-area-inset-bottom));
+}
