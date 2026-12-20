@@ -34,7 +34,10 @@
     );
   }
 
+  const SYNC_KEY = 'paycheck-budget-sync';
+
   window.budget = {
+    device: 'iPhone',
     async load() {
       const raw = localStorage.getItem(KEY);
       if (!raw) return defaults();
@@ -50,6 +53,20 @@
     },
     async save(data) {
       localStorage.setItem(KEY, JSON.stringify(data));
+      return true;
+    },
+    // Sync settings stay on this phone only.
+    async getSyncConfig() {
+      try {
+        const cfg = JSON.parse(localStorage.getItem(SYNC_KEY));
+        return cfg && cfg.repo && cfg.token ? cfg : null;
+      } catch {
+        return null;
+      }
+    },
+    async setSyncConfig(cfg) {
+      if (cfg) localStorage.setItem(SYNC_KEY, JSON.stringify(cfg));
+      else localStorage.removeItem(SYNC_KEY);
       return true;
     },
   };

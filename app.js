@@ -11,6 +11,18 @@ let view = 'budget';
 let editing = false;
 const openCats = new Set(); // category ids whose entry list is expanded
 let focusAfterRender = null; // selector to focus after the next render
+let sync = null; // GitHub sync engine (sync.js)
+let syncStatus = { state: 'off' };
+let syncMessage = ''; // feedback shown on the Sync screen
+let syncDraftRepo = ''; // keeps the typed repo if connecting fails
+
+// Sync bookkeeping: when things change, and what was deleted.
+const touch = (cat) => {
+  cat.updatedAt = Date.now();
+};
+const bury = (id) => {
+  state.deleted[id] = Date.now();
+};
 
 // ---- helpers ------------------------------------------------------------
 
@@ -84,6 +96,7 @@ async function persist() {
     console.error(err);
     toast('Could not save your changes');
   }
+  if (sync) sync.changed();
 }
 
 function commit() {
@@ -125,6 +138,7 @@ function renderSummary() {
         return;
       }
       state.paycheck = v;
+      state.updated.paycheck = Date.now();
       commit();
     },
     onkeydown: (e) => {
@@ -148,8 +162,235 @@ function renderSummary() {
       class: 'sub',
       text: `${money(spentAll - saved)} spent · ${money(saved)} saved · since ${shortDate.format(parseDay(state.periodStart))}`,
     }),
-    el('div', { class: 'sub', text: budgetNote })
+    el('div', { class: 'sub', text: budgetNote }),
+    el(
+      'button',
+      {
+        type: 'button',
+        class: 'sync-line sync-' + syncStatus.state,
+        onclick: () => {
+          view = 'sync';
+          editing = false;
+          render();
+        },
+      },
+      el('span', { class: 'sync-dot' }),
+      syncLabel()
+    )
   );
+}
+
+// ---- sync ---------------------------------------------------------------
+
+function timeAgo(ms) {
+  if (!ms) return '';
+  const mins = Math.round((Date.now() - ms) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  const d = new Date(ms);
+  const sameDay = d.toDateString() === new Date().toDateString();
+  return sameDay
+    ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+    : shortDate.format(d);
+}
+
+function syncLabel() {
+  switch (syncStatus.state) {
+    case 'syncing':
+      return 'Syncing…';
+    case 'ok':
+      return `Synced ${timeAgo(syncStatus.at)}`;
+    case 'offline':
+      return 'Offline · will sync when connected';
+    case 'error':
+      return 'Sync problem · tap to fix';
+    default:
+      return 'Sync is off · set up';
+  }
+}
+
+let typedInput = null; // the field the user last typed in
+
+// True only while someone is part-way through typing in a field.
+function busyEditing() {
+  const a = document.activeElement;
+  return Boolean(a && a === typedInput && a.isConnected && a.value !== '');
+}
+
+// Re-render without losing the cursor from an (empty) field.
+function renderKeepingFocus() {
+  const a = document.activeElement;
+  const view = document.getElementById('view');
+  const label = a && a.tagName === 'INPUT' && view.contains(a) ? a.getAttribute('aria-label') : null;
+  render();
+  if (label) {
+    const again = [...view.querySelectorAll('input')].find((i) => i.getAttribute('aria-label') === label);
+    if (again) again.focus();
+  }
+}
+
+function onSyncStatus(s) {
+  const prev = syncStatus.state;
+  syncStatus = s;
+  if (s.state === 'error') syncMessage = s.message;
+  else if (s.state === 'ok' && prev !== 'ok') syncMessage = '';
+  // Don't re-render under someone's fingers; the label refreshes on the next render.
+  if (!busyEditing()) renderKeepingFocus();
+}
+
+function applyRemoteState(next) {
+  if (busyEditing()) return false;
+  state = next;
+  window.budget.save(state).catch((err) => console.error(err));
+  renderKeepingFocus();
+  return true;
+}
+
+function renderSync() {
+  const frag = document.createDocumentFragment();
+  frag.append(
+    el(
+      'div',
+      { class: 'section-head' },
+      el('span', { class: 'section-title', text: 'Sync' }),
+      el('button', {
+        type: 'button',
+        class: 'link-btn',
+        text: 'Back to budget',
+        onclick: () => {
+          view = 'budget';
+          render();
+        },
+      })
+    )
+  );
+
+  const card = el('div', { class: 'card sync-card' });
+  const connected = Boolean(sync && sync.repo);
+
+  card.append(
+    el('p', {
+      class: 'sync-intro',
+      text: connected
+        ? 'This device is syncing with your private GitHub repo. Changes from your other devices show up within a minute or when you reopen the app.'
+        : 'Keep your phone and computer in step. Your budget is saved to a private GitHub repo that only you can see.',
+    })
+  );
+
+  if (connected) {
+    card.append(
+      el(
+        'div',
+        { class: 'sync-row' },
+        el('span', { class: 'label', text: 'Repo' }),
+        el('span', { class: 'sync-repo', text: sync.repo })
+      ),
+      el(
+        'div',
+        { class: 'sync-row' },
+        el('span', { class: 'label', text: 'Status' }),
+        el('span', { class: 'sync-line sync-' + syncStatus.state }, el('span', { class: 'sync-dot' }), syncLabel())
+      )
+    );
+    if (syncMessage) card.append(el('p', { class: 'sync-error', text: syncMessage }));
+    card.append(
+      el(
+        'div',
+        { class: 'sync-actions' },
+        el('button', {
+          type: 'button',
+          class: 'btn',
+          text: 'Sync now',
+          onclick: () => sync.syncNow(),
+        }),
+        el('button', {
+          type: 'button',
+          class: 'btn ghost',
+          text: 'Turn off sync',
+          onclick: async () => {
+            const ok = window.confirm(
+              'Turn off sync on this device?\n\nYour budget stays here and in GitHub; this device just stops syncing and forgets the token.'
+            );
+            if (!ok) return;
+            await sync.disconnect();
+            syncMessage = '';
+            render();
+          },
+        })
+      )
+    );
+    frag.append(card);
+    return frag;
+  }
+
+  const repoInput = el('input', {
+    type: 'text',
+    placeholder: 'your-username/paycheck-budget-data',
+    value: syncDraftRepo,
+    autocomplete: 'off',
+    autocapitalize: 'off',
+    spellcheck: 'false',
+    'aria-label': 'GitHub repo',
+  });
+  const tokenInput = el('input', {
+    type: 'text',
+    class: 'secret',
+    placeholder: 'github_pat_…',
+    autocomplete: 'off',
+    autocapitalize: 'off',
+    spellcheck: 'false',
+    'aria-label': 'GitHub access token',
+  });
+
+  const form = el(
+    'form',
+    {
+      class: 'sync-form',
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const repo = repoInput.value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/+$/, '');
+        const token = tokenInput.value.trim();
+        if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+          flagInvalid(repoInput);
+          return;
+        }
+        if (!token) {
+          flagInvalid(tokenInput);
+          return;
+        }
+        syncMessage = '';
+        syncDraftRepo = repo;
+        await sync.connect(repo, token);
+        if (syncStatus.state === 'error') {
+          // Keep the form so the details can be corrected.
+          const msg = syncMessage;
+          await sync.disconnect();
+          syncMessage = msg;
+        } else {
+          toast('Sync is on');
+        }
+        render();
+      },
+    },
+    el('label', { class: 'field' }, el('span', { class: 'label', text: 'Repo' }), repoInput),
+    el('label', { class: 'field' }, el('span', { class: 'label', text: 'Access token' }), tokenInput),
+    syncMessage ? el('p', { class: 'sync-error', text: syncMessage }) : null,
+    el('button', { type: 'submit', class: 'btn', text: 'Turn on sync' })
+  );
+
+  card.append(
+    form,
+    el(
+      'ol',
+      { class: 'sync-steps' },
+      el('li', { text: 'On github.com, open Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.' }),
+      el('li', { text: 'Under Repository access, choose “Only select repositories” and pick your budget repo.' }),
+      el('li', { text: 'Under Permissions, set Contents to “Read and write”. Generate it and paste it above.' }),
+      el('li', { text: 'Do the same on your other device, using the same repo and token.' })
+    )
+  );
+  frag.append(card);
+  return frag;
 }
 
 function renderCategory(cat) {
@@ -268,6 +509,7 @@ function renderCategory(cat) {
               text: '✕',
               onclick: () => {
                 cat.entries = cat.entries.filter((x) => x.id !== entry.id);
+                bury(entry.id);
                 commit();
               },
             })
@@ -294,6 +536,7 @@ function renderCategoryEdit(cat) {
         return;
       }
       cat.name = name;
+      touch(cat);
       persist();
     },
   });
@@ -309,6 +552,7 @@ function renderCategoryEdit(cat) {
         return;
       }
       cat.budget = v;
+      touch(cat);
       e.target.value = plain(v);
       persist();
     },
@@ -322,6 +566,7 @@ function renderCategoryEdit(cat) {
       checked: cat.savings,
       onchange: (e) => {
         cat.savings = e.target.checked;
+        touch(cat);
         persist();
       },
     }),
@@ -343,6 +588,7 @@ function renderCategoryEdit(cat) {
         if (!ok) return;
       }
       state.categories = state.categories.filter((c) => c.id !== cat.id);
+      bury(cat.id);
       openCats.delete(cat.id);
       commit();
     },
@@ -388,7 +634,14 @@ function renderAddCategory() {
               return;
             }
           }
-          state.categories.push({ id: newId(), name, budget, savings: savingsInput.checked, entries: [] });
+          state.categories.push({
+            id: newId(),
+            name,
+            budget,
+            savings: savingsInput.checked,
+            updatedAt: Date.now(),
+            entries: [],
+          });
           focusAfterRender = '[data-new-cat]';
           commit();
         },
@@ -419,8 +672,12 @@ function startNewPaycheck() {
       savings: c.savings,
     })),
   });
-  for (const c of state.categories) c.entries = [];
+  for (const c of state.categories) {
+    for (const e of c.entries) bury(e.id);
+    c.entries = [];
+  }
   state.periodStart = today();
+  state.updated.period = Date.now();
   openCats.clear();
   commit();
   toast('Saved to History. New paycheck started.');
@@ -539,7 +796,7 @@ function renderHistory() {
 function render() {
   const root = document.getElementById('view');
   const scroll = root.scrollTop;
-  root.replaceChildren(view === 'budget' ? renderBudget() : renderHistory());
+  root.replaceChildren(view === 'budget' ? renderBudget() : view === 'sync' ? renderSync() : renderHistory());
   root.scrollTop = scroll;
 
   for (const tab of document.querySelectorAll('.tab')) {
@@ -569,8 +826,11 @@ function setupTabs() {
 
 async function init() {
   setupTabs();
+  document.getElementById('view').addEventListener('input', (e) => {
+    typedInput = e.target;
+  });
   try {
-    state = await window.budget.load();
+    state = BudgetSync.migrate(await window.budget.load());
   } catch (err) {
     console.error(err);
     document.getElementById('view').replaceChildren(
@@ -579,6 +839,24 @@ async function init() {
     return;
   }
   render();
+
+  sync = BudgetSync.createSync({
+    device: window.budget.device || 'this device',
+    getState: () => state,
+    applyState: applyRemoteState,
+    loadConfig: () => window.budget.getSyncConfig(),
+    saveConfig: (cfg) => window.budget.setSyncConfig(cfg),
+    onStatus: onSyncStatus,
+  });
+  sync.start();
+
+  // Keep "Synced N min ago" current.
+  setInterval(() => {
+    if (view === 'budget' && !busyEditing()) {
+      const line = document.querySelector('.summary .sync-line');
+      if (line) line.lastChild.textContent = syncLabel();
+    }
+  }, 30000);
 }
 
 init();

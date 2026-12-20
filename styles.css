@@ -622,6 +622,127 @@ input.invalid {
   }
 }
 
+/* ---- sync --------------------------------------------------------------- */
+
+.sync-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.sync-line:hover {
+  color: var(--text);
+}
+
+.sync-row .sync-line {
+  margin: 0;
+  cursor: default;
+}
+
+.sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--faint);
+  flex: none;
+}
+
+.sync-ok .sync-dot {
+  background: var(--green);
+}
+.sync-syncing .sync-dot {
+  background: var(--accent);
+}
+.sync-offline .sync-dot {
+  background: var(--amber);
+}
+.sync-error .sync-dot {
+  background: var(--red);
+}
+.sync-line.sync-error {
+  color: var(--red);
+}
+
+.sync-card {
+  padding: 18px;
+}
+
+.sync-intro {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.sync-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.sync-repo {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+p.sync-error {
+  color: var(--red);
+  font-size: 13px;
+  margin: 6px 0 12px;
+}
+
+.sync-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.sync-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sync-form .btn {
+  align-self: flex-start;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field input {
+  width: 100%;
+}
+
+input.secret {
+  -webkit-text-security: disc;
+}
+
+.sync-steps {
+  margin: 18px 0 0;
+  padding: 14px 0 0 18px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.sync-steps li + li {
+  margin-top: 6px;
+}
+
 /* ---- iPhone overrides ---------------------------------------------------- */
 
 body {
