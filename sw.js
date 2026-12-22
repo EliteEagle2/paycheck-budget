@@ -1,7 +1,7 @@
 'use strict';
 
 // Caches the app so it opens with no connection. Bump VERSION when files change.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const FILES = [
   './',
   'index.html',

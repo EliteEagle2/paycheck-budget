@@ -9,6 +9,10 @@ The same app as the desktop version, packaged as a Home Screen web app. It needs
 3. Scroll down and tap **Add to Home Screen**, then **Add**.
 4. Open it from the new **Budget** icon. It runs full screen and works offline.
 
+## Automatic budgets
+
+Each category has a percentage of the paycheck. Enter a paycheck and every budget fills in. Change the percentages in **Edit categories**, or type a dollar amount to keep a category fixed.
+
 ## About your data
 
 - Your budget is stored on the phone. If you turn on sync, it's also saved to your own private GitHub repo, and nowhere else. The public site only serves the app's files.

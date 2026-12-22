@@ -51,6 +51,16 @@ function parseMoney(text) {
   return Number.isFinite(n) ? n : null;
 }
 
+// "12.5%" -> 12.5, or null if it isn't a percentage from 0 to 100
+function parsePercent(text) {
+  const t = String(text).replace(/[%\s]/g, '');
+  if (t === '' || t === '.' || !/^\d*\.?\d*$/.test(t)) return null;
+  const n = parseFloat(t);
+  return n <= 100 ? n : null;
+}
+
+const showPercent = (p) => (typeof p === 'number' ? String(Math.round(p * 100) / 100) : '');
+
 function newId() {
   if (window.crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
   return Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -112,6 +122,14 @@ function moneyInput(props) {
   );
 }
 
+function percentInput(props) {
+  return el(
+    'span',
+    { class: 'percent' },
+    el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false', ...props })
+  );
+}
+
 function flagInvalid(input) {
   input.classList.add('invalid');
   input.focus();
@@ -139,6 +157,7 @@ function renderSummary() {
       }
       state.paycheck = v;
       state.updated.paycheck = Date.now();
+      BudgetSync.fillPercents(state); // budgets follow the paycheck
       commit();
     },
     onkeydown: (e) => {
@@ -462,7 +481,10 @@ function renderCategory(cat) {
     el(
       'div',
       { class: 'cat-head' },
-      el('span', { class: 'cat-name' }, cat.name, cat.savings ? el('span', { class: 'badge', text: 'Savings' }) : null),
+      el('span', { class: 'cat-name' }, cat.name, 
+        typeof cat.percent === 'number' ? el('span', { class: 'cat-percent', text: `${showPercent(cat.percent)}%` }) : null,
+        cat.savings ? el('span', { class: 'badge', text: 'Savings' }) : null
+      ),
       el('span', { class: 'cat-status' + (over ? ' over' : ''), text: status })
     ),
     el('div', { class: 'bar' }, fill),
@@ -541,6 +563,27 @@ function renderCategoryEdit(cat) {
     },
   });
 
+  const percentWrap = percentInput({
+    value: showPercent(cat.percent),
+    placeholder: 'Fixed',
+    'aria-label': `Percent of paycheck for ${cat.name}`,
+    onfocus: (e) => e.target.select(),
+    onchange: (e) => {
+      const p = parsePercent(e.target.value);
+      if (p == null) {
+        e.target.value = showPercent(cat.percent);
+        return;
+      }
+      cat.percent = p;
+      BudgetSync.fillPercents(state);
+      touch(cat);
+      e.target.value = showPercent(p);
+      budgetInput.querySelector('input').value = plain(cat.budget);
+      updatePercentTotal();
+      persist();
+    },
+  });
+
   const budgetInput = moneyInput({
     value: plain(cat.budget),
     'aria-label': `Budget for ${cat.name}`,
@@ -552,6 +595,9 @@ function renderCategoryEdit(cat) {
         return;
       }
       cat.budget = v;
+      cat.percent = null; // typing dollars makes it a fixed amount
+      percentWrap.querySelector('input').value = '';
+      updatePercentTotal();
       touch(cat);
       e.target.value = plain(v);
       persist();
@@ -594,7 +640,26 @@ function renderCategoryEdit(cat) {
     },
   });
 
-  return el('div', { class: 'cat' }, el('div', { class: 'edit-row' }, nameInput, budgetInput, savingsBox, removeBtn));
+  return el(
+    'div',
+    { class: 'cat' },
+    el('div', { class: 'edit-row' }, nameInput, removeBtn),
+    el('div', { class: 'edit-row' }, percentWrap, budgetInput, savingsBox)
+  );
+}
+
+function percentTotalText() {
+  const total = state.categories.reduce((s, c) => s + (typeof c.percent === 'number' ? c.percent : 0), 0);
+  const fixed = state.categories.reduce((s, c) => s + (typeof c.percent === 'number' ? 0 : c.budget), 0);
+  let text = `${showPercent(total)}% of each paycheck`;
+  if (fixed > 0) text += ` + ${money(fixed)} fixed`;
+  if (total > 100) text += ' · that’s more than 100%';
+  return text;
+}
+
+function updatePercentTotal() {
+  const line = document.getElementById('percent-total');
+  if (line) line.textContent = percentTotalText();
 }
 
 function renderAddCategory() {
@@ -607,7 +672,9 @@ function renderAddCategory() {
     'aria-label': 'New category name',
     'data-new-cat': '',
   });
-  const budgetWrap = moneyInput({ placeholder: '0.00', 'aria-label': 'New category budget' });
+  const percentWrap = percentInput({ placeholder: '0', 'aria-label': 'New category percent of paycheck' });
+  const pctField = percentWrap.querySelector('input');
+  const budgetWrap = moneyInput({ placeholder: 'or fixed', 'aria-label': 'New category fixed budget' });
   const budgetInput = budgetWrap.querySelector('input');
   const savingsInput = el('input', { type: 'checkbox' });
 
@@ -618,7 +685,7 @@ function renderAddCategory() {
     el(
       'form',
       {
-        class: 'edit-row',
+        class: 'add-cat-form',
         onsubmit: (e) => {
           e.preventDefault();
           const name = nameInput.value.trim();
@@ -627,7 +694,15 @@ function renderAddCategory() {
             return;
           }
           let budget = 0;
-          if (budgetInput.value.trim()) {
+          let percent = 0;
+          if (pctField.value.trim()) {
+            percent = parsePercent(pctField.value);
+            if (percent == null) {
+              flagInvalid(pctField);
+              return;
+            }
+          } else if (budgetInput.value.trim()) {
+            percent = null;
             budget = parseMoney(budgetInput.value);
             if (budget == null) {
               flagInvalid(budgetInput);
@@ -638,18 +713,25 @@ function renderAddCategory() {
             id: newId(),
             name,
             budget,
+            percent,
             savings: savingsInput.checked,
             updatedAt: Date.now(),
             entries: [],
           });
+          BudgetSync.fillPercents(state);
           focusAfterRender = '[data-new-cat]';
           commit();
         },
       },
-      nameInput,
-      budgetWrap,
-      el('label', { class: 'check' }, savingsInput, 'Savings'),
-      el('button', { type: 'submit', class: 'btn', text: 'Add' })
+      el('div', { class: 'edit-row' }, nameInput),
+      el(
+        'div',
+        { class: 'edit-row' },
+        percentWrap,
+        budgetWrap,
+        el('label', { class: 'check' }, savingsInput, 'Savings'),
+        el('button', { type: 'submit', class: 'btn', text: 'Add' })
+      )
     )
   );
 }
@@ -708,6 +790,14 @@ function renderBudget() {
 
   const card = el('div', { class: 'card' });
   if (editing) {
+    card.append(
+      el(
+        'div',
+        { class: 'percent-info' },
+        el('div', { id: 'percent-total', class: 'percent-total', text: percentTotalText() }),
+        el('div', { text: 'Budgets fill in from these percentages whenever you enter a paycheck. Type a dollar amount instead to keep a category fixed.' })
+      )
+    );
     for (const cat of state.categories) card.append(renderCategoryEdit(cat));
     card.append(renderAddCategory());
   } else if (state.categories.length === 0) {

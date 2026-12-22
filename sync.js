@@ -13,6 +13,28 @@
   const clone = (v) => JSON.parse(JSON.stringify(v));
   const nameKey = (s) => String(s || '').trim().toLowerCase();
 
+  // category.percent: a number = that share of the paycheck, null = fixed dollar
+  // amount, missing = saved by an older version and not converted yet.
+  function fillPercents(d) {
+    const paycheck = Number(d.paycheck) || 0;
+    const missing = d.categories.filter((c) => c.percent === undefined);
+    if (missing.length) {
+      for (const c of missing) {
+        if (!c.budget) c.percent = 0;
+        else if (paycheck > 0) c.percent = c.budget <= paycheck ? (c.budget / paycheck) * 100 : null;
+      }
+    }
+    return applyPercents(d);
+  }
+
+  // Work out each percentage category's dollar budget from the paycheck.
+  function applyPercents(d) {
+    for (const c of d.categories) {
+      if (typeof c.percent === 'number') c.budget = Math.round(((Number(d.paycheck) || 0) * c.percent) / 100);
+    }
+    return d;
+  }
+
   // Fill in fields that older saves don't have.
   function migrate(d) {
     if (!d.updated || typeof d.updated !== 'object') d.updated = {};
@@ -25,7 +47,7 @@
       c.updatedAt = Number(c.updatedAt) || 0;
       if (!Array.isArray(c.entries)) c.entries = [];
     }
-    return d;
+    return fillPercents(d);
   }
 
   function isUntouched(d) {
@@ -57,6 +79,10 @@
   }
 
   function merge(localIn, remoteIn, firstSync) {
+    // Categories whose percentage was dropped by a device on an older version.
+    const lost = (d) => new Set((d.categories || []).filter((c) => c.percent === undefined).map((c) => c.id));
+    const lostLocal = lost(localIn);
+    const lostRemote = lost(remoteIn);
     const local = migrate(clone(localIn));
     const remote = migrate(clone(remoteIn));
 
@@ -111,7 +137,7 @@
         const entries = unionById([...(r ? r.entries : []), ...(l ? l.entries : [])])
           .filter(alive)
           .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id)));
-        return {
+        const cat = {
           id,
           name: base.name,
           budget: base.budget,
@@ -119,6 +145,15 @@
           updatedAt: Math.max(l ? l.updatedAt : 0, r ? r.updatedAt : 0),
           entries,
         };
+        let percent = base.percent;
+        const other = base === l ? r : l;
+        const baseLost = (base === l ? lostLocal : lostRemote).has(id);
+        const otherLost = (base === l ? lostRemote : lostLocal).has(id);
+        if (other && baseLost && !otherLost && (l.updatedAt === r.updatedAt || l.budget === r.budget)) {
+          percent = other.percent;
+        }
+        if (percent !== undefined) cat.percent = percent;
+        return cat;
       });
 
     out.history = unionById([...remote.history, ...local.history])
@@ -130,7 +165,7 @@
           String(a.id).localeCompare(String(b.id))
       );
     out.deleted = deleted;
-    return out;
+    return fillPercents(out);
   }
 
   // ---- base64 for UTF-8 text ----------------------------------------------
@@ -329,5 +364,5 @@
     };
   }
 
-  window.BudgetSync = { createSync, merge, migrate, stable };
+  window.BudgetSync = { createSync, merge, migrate, stable, fillPercents };
 })();

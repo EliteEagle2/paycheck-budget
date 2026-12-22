@@ -743,6 +743,59 @@ input.secret {
   margin-top: 6px;
 }
 
+/* ---- percentages --------------------------------------------------------- */
+
+.cat-percent {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.percent {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.percent::after {
+  content: '%';
+  position: absolute;
+  right: 10px;
+  color: var(--faint);
+  pointer-events: none;
+}
+
+.percent input[type='text'] {
+  width: 100%;
+  padding-right: 26px;
+}
+
+.edit-row .percent {
+  flex: 0 0 82px;
+}
+
+.edit-row .check {
+  margin-left: auto;
+}
+
+.edit-row + .edit-row {
+  margin-top: 8px;
+}
+
+.percent-info {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.percent-total {
+  color: var(--text);
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
 /* ---- iPhone overrides ---------------------------------------------------- */
 
 body {
@@ -820,7 +873,7 @@ input[type='text'] {
 }
 
 .edit-row .money {
-  flex: 0 0 84px;
+  flex: 0 0 96px;
 }
 
 .edit-row .btn {
